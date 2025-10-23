@@ -54,7 +54,7 @@ jobs:
 
     - name: Build and install htslib
       run: |
-        git clone --depth 1 --branch 1.20 https://github.com/samtools/htslib.git
+        git clone --branch 1.20 --recurse-submodules https://github.com/samtools/htslib.git
         cd htslib
         autoreconf -i
         ./configure --enable-libcurl --enable-s3 --enable-gcs
