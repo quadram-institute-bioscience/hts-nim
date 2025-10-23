@@ -1,0 +1,83 @@
+name: Tests
+
+on:
+  push:
+    branches: [ master ]
+  pull_request:
+    branches: [ master ]
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest]
+        nim-version: ['stable', 'devel']
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      with:
+        submodules: recursive
+
+    - name: Cache nimble
+      uses: actions/cache@v4
+      with:
+        path: ~/.nimble
+        key: ${{ runner.os }}-nimble-${{ matrix.nim-version }}-${{ hashFiles('*.nimble') }}
+        restore-keys: |
+          ${{ runner.os }}-nimble-${{ matrix.nim-version }}-
+          ${{ runner.os }}-nimble-
+
+    - name: Setup Nim
+      uses: jiro4989/setup-nim-action@v2
+      with:
+        nim-version: ${{ matrix.nim-version }}
+        repo-token: ${{ secrets.GITHUB_TOKEN }}
+
+    - name: Install system dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y \
+          libbz2-dev \
+          liblzma-dev \
+          libcurl4-openssl-dev \
+          zlib1g-dev \
+          libssl-dev \
+          autoconf \
+          automake \
+          make \
+          gcc \
+          perl \
+          libdeflate-dev
+
+    - name: Build and install htslib
+      run: |
+        git clone --depth 1 --branch 1.20 https://github.com/samtools/htslib.git
+        cd htslib
+        autoreconf -i
+        ./configure --enable-libcurl --enable-s3 --enable-gcs
+        make -j$(nproc)
+        sudo make install
+        sudo ldconfig
+        cd ..
+
+    - name: Install dependencies
+      run: nimble install -y
+
+    - name: Run tests
+      run: nimble test
+
+    - name: Cleanup test artifacts
+      if: always()
+      run: |
+        rm -f ____t.vcf
+        rm -f t.gz
+        rm -f ti.txt.gz ti.txt.gz.csi
+        rm -f tests/HG02002.bam.csi tests/HG02002.bam.bai
+        rm -f tests/newsample.vcf
+        rm -f tests/outmissing.vcf
+        rm -f tests/outv.vcf
+        rm -f tests/outz.vcf
+        rm -f tests/test00.bcf.csi
+        rm -f tests/sample.fa.fai
